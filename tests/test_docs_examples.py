@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import respx
@@ -32,7 +33,7 @@ def python_blocks(path: str) -> list[str]:
 def exec_blocks(blocks: Iterable[str]) -> dict[str, Any]:
     namespace: dict[str, Any] = {'__name__': '__docs_example__'}
     for block in blocks:
-        exec(compile(block, '<docs-example>', 'exec'), namespace)
+        exec(compile(block, '<docs-example>', 'exec'), namespace)  # noqa: S102
     return namespace
 
 
@@ -98,7 +99,7 @@ def test_python_examples_compile_and_execute():
             ),
             'google_client': GoogleOAuth20('docs_client_id', 'docs_client_secret'),
         }
-        exec(compile(code, f'{path.relative_to(DOCS_DIR)}#{index}', 'exec'), namespace)
+        exec(compile(code, f'{path.relative_to(DOCS_DIR)}#{index}', 'exec'), namespace)  # noqa: S102
 
 
 def test_index_quick_start_example_generates_login_url():
@@ -106,7 +107,7 @@ def test_index_quick_start_example_generates_login_url():
     assert len(blocks) == 1
     namespace = exec_blocks(blocks)
 
-    auth_url = asyncio.run(namespace['build_login_url']())
+    auth_url = asyncio.run(namespace['build_login_url']('random_state'))
     assert 'github.com/login/oauth/authorize' in auth_url
     assert 'client_id=your_github_client_id' in auth_url
     assert 'state=random_state' in auth_url
@@ -118,19 +119,23 @@ def test_usage_complete_flow_example_runs_end_to_end():
     assert len(blocks) == 5
     namespace = exec_blocks([blocks[0]])
     app = namespace['app']
-    client = TestClient(app)
+    client = TestClient(app, base_url='https://example.com')
 
     mock_github_oauth()
     github_auth = client.get('/auth/github', follow_redirects=False)
     assert github_auth.status_code in {302, 307}
     assert 'github.com/login/oauth/authorize' in github_auth.headers['location']
 
-    github_callback = client.get('/auth/github/callback?code=docs_code&state=docs_state')
+    state = parse_qs(urlsplit(github_auth.headers['location']).query)['state'][0]
+    assert client.get('/auth/github/callback?code=docs_code&state=wrong').status_code == 400
+    assert not respx.calls
+    params = {'code': 'docs_code', 'state': state}
+    github_callback = client.get('/auth/github/callback', params=params)
     assert github_callback.status_code == 200
     assert github_callback.json() == {
         'user': {'id': 1, 'login': 'docs-user', 'email': 'docs@example.com'},
-        'state': 'docs_state',
     }
+    assert client.get('/auth/github/callback', params=params).status_code == 400
 
 
 @respx.mock
@@ -144,7 +149,7 @@ def test_usage_token_examples_run():
     refresh_result = asyncio.run(namespace['refresh_google_token']('docs_refresh_token'))
     assert refresh_result == {'access_token': 'refreshed_doc_access_token'}
 
-    respx.post('https://accounts.google.com/o/oauth2/revoke').mock(return_value=httpx.Response(200, text='OK'))
+    respx.post('https://oauth2.googleapis.com/revoke').mock(return_value=httpx.Response(200, text='OK'))
     revoke_result = asyncio.run(namespace['revoke_google_token']('doc_access_token'))
     assert revoke_result == {'message': '令牌已撤销'}
 

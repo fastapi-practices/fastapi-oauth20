@@ -18,6 +18,8 @@ class LinuxDoOAuth20(OAuth20Base):
             authorize_endpoint='https://connect.linux.do/oauth2/authorize',
             access_token_endpoint='https://connect.linux.do/oauth2/token',
             refresh_token_endpoint='https://connect.linux.do/oauth2/token',
+            revoke_token_endpoint='https://connect.linux.do/oauth2/revoke',
             userinfo_endpoint='https://connect.linux.do/api/user',
             token_endpoint_basic_auth=True,
+            revoke_token_endpoint_basic_auth=True,
         )

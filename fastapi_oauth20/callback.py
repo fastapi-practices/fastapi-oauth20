@@ -70,7 +70,9 @@ class FastAPIOAuth20:
         :param error: Error parameter from OAuth2 provider if authorization was denied or failed.
         :return:
         """
-        if code is None or error is not None:
+        if self.client.authorization_code_parameter != 'code':
+            code = request.query_params.get(self.client.authorization_code_parameter, code)
+        if not code or error is not None:
             raise OAuth20AuthorizeCallbackError(
                 status_code=400,
                 detail=error if error is not None else None,
@@ -82,13 +84,18 @@ class FastAPIOAuth20:
             sig = inspect.signature(self.client.get_access_token)
             params = sig.parameters
 
-            if 'redirect_uri' in params and self.redirect_uri is not None:
-                kwargs['redirect_uri'] = self.redirect_uri
+            if 'redirect_uri' in params:
+                if self.redirect_uri is not None:
+                    kwargs['redirect_uri'] = self.redirect_uri
+                elif params['redirect_uri'].default is inspect.Parameter.empty:
+                    raise OAuth20AuthorizeCallbackError(status_code=500, detail='redirect_uri is required')
 
             if 'code_verifier' in params and code_verifier is not None:
                 kwargs['code_verifier'] = code_verifier
 
             access_token = await self.client.get_access_token(**kwargs)
+            if not access_token.get('access_token') or access_token.get('errcode'):
+                raise OAuth20AuthorizeCallbackError(status_code=500, detail='Token exchange failed')
         except OAuth20RequestError as e:
             raise OAuth20AuthorizeCallbackError(
                 status_code=500,

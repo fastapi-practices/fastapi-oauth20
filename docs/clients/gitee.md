@@ -33,3 +33,7 @@
 - `Client ID`
 - `Client Secret`
 - `应用回调地址`
+
+## 客户端
+
+`GiteeOAuth20` 使用 [Gitee OAuth 授权码流程](https://gitee.com/api/v5/oauth_doc)和 [API v5](https://gitee.com/api/v5/swagger)。默认申请 `user_info`。应用已获邮箱权限时，可向 `get_authorization_url()` 传入 `scope=["user_info", "emails"]`。令牌过期后调用 `await client.refresh_token(refresh_token)` 并保存新凭证。

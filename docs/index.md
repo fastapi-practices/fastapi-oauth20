@@ -24,7 +24,7 @@
 
 ## 最小示例
 
-下面示例创建 GitHub 客户端，并生成用户登录地址：
+下面示例创建 GitHub 客户端，并生成登录地址。传入与当前浏览器会话绑定的一次性随机 `state`，在[回调时校验](usage.md)。
 
 ```python
 from fastapi_oauth20 import GitHubOAuth20
@@ -35,10 +35,10 @@ github_client = GitHubOAuth20(
 )
 
 
-async def build_login_url() -> str:
+async def build_login_url(state: str) -> str:
     return await github_client.get_authorization_url(
         redirect_uri="http://localhost:8000/auth/github/callback",
-        state="random_state",
+        state=state,
     )
 ```
 

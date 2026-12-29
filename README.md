@@ -1,18 +1,18 @@
 # FastAPI OAuth 2.0
 
-![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/fastapi-practices/fastapi_oauth20/ci.yml?logo=github)
-[![GitHub](https://img.shields.io/github/license/wu-clan/httpfpt)](https://github.com/wu-clan/httpfpt/blob/master/LICENSE)
-![GitHub release (with filter)](https://img.shields.io/github/v/release/fastapi-practices/fastapi_oauth20)
+![GitHub Workflow Status (with event)](https://img.shields.io/github/actions/workflow/status/fastapi-practices/fastapi-oauth20/test.yml?logo=github)
+[![GitHub](https://img.shields.io/github/license/fastapi-practices/fastapi-oauth20)](https://github.com/fastapi-practices/fastapi-oauth20/blob/master/LICENSE)
+![GitHub release (with filter)](https://img.shields.io/github/v/release/fastapi-practices/fastapi-oauth20)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 在 FastAPI 中异步授权 OAuth 2.0 客户端
 
-我们的目标是集成多个 CN 第三方客户端
+支持 GitHub、Google、LinuxDo、Gitee、开源中国、飞书、微信公众号、微信开放平台、企业微信扫码、钉钉和 QQ 登录。另提供微信小程序登录凭证校验。详见[客户端清单](docs/status.md)和[回调示例](docs/usage.md)。
 
 ## Download
 
 ```shell
-pip install fastapi_oauth20
+pip install fastapi-oauth20
 ```
 
 ## Docs

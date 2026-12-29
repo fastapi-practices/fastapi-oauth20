@@ -101,6 +101,7 @@ class TestGitHubOAuth20:
         assert route.called
         request = route.calls[0].request
         assert request.headers['authorization'] == f'Bearer {TEST_ACCESS_TOKEN}'
+        assert request.headers['x-github-api-version'] == '2026-03-10'
 
     @pytest.mark.asyncio
     @respx.mock
@@ -166,3 +167,11 @@ class TestGitHubOAuth20:
         respx.get(GITHUB_USER_INFO_URL).mock(return_value=httpx.Response(403, json=rate_limit_response))
         with pytest.raises(HTTPXOAuth20Error):
             await github_client.get_userinfo(TEST_ACCESS_TOKEN)
+
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_empty_email_list(self, github_client):
+        mock_user_info_response(respx, GITHUB_USER_INFO_URL, {'id': 1, 'email': None})
+        respx.get(GITHUB_EMAILS_URL).respond(json=[])
+        result = await github_client.get_userinfo(TEST_ACCESS_TOKEN)
+        assert result['email'] is None

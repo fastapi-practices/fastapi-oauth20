@@ -58,13 +58,14 @@ class TestOSChinaOAuth20:
 
     @pytest.mark.asyncio
     @respx.mock
-    async def test_get_userinfo_authorization_header(self, oschina_client):
+    async def test_get_userinfo_query_parameters(self, oschina_client):
         mock_user_data = {'id': 'test_user'}
         route = mock_user_info_response(respx, OSCHINA_USER_INFO_URL, mock_user_data)
         await oschina_client.get_userinfo(TEST_ACCESS_TOKEN)
         assert route.called
         request = route.calls[0].request
-        assert request.headers['authorization'] == f'Bearer {TEST_ACCESS_TOKEN}'
+        assert request.url.params['access_token'] == TEST_ACCESS_TOKEN
+        assert request.url.params['dataType'] == 'json'
 
     @pytest.mark.asyncio
     @respx.mock

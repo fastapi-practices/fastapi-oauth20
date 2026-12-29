@@ -35,34 +35,22 @@ class OAuth20RequestError(OAuth20BaseError):
 class HTTPXOAuth20Error(OAuth20RequestError):
     """Exception raised when httpx raises an HTTP status error."""
 
-    pass
-
 
 class AccessTokenError(OAuth20RequestError):
     """Exception raised when access token exchange fails."""
-
-    pass
 
 
 class RefreshTokenError(OAuth20RequestError):
     """Exception raised when refresh token operation fails."""
 
-    pass
-
 
 class RevokeTokenError(OAuth20RequestError):
     """Exception raised when token revocation fails."""
-
-    pass
 
 
 class GetUserInfoError(OAuth20RequestError):
     """Exception raised when user info retrieval fails."""
 
-    pass
-
 
 class RedirectURIError(OAuth20RequestError):
     """Exception raised for redirect URI configuration errors."""
-
-    pass

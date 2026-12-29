@@ -14,7 +14,7 @@ from tests.conftest import (
     mock_user_info_response,
 )
 
-FEISHU_USER_INFO_URL = 'https://passport.feishu.cn/suite/passport/oauth/userinfo'
+FEISHU_USER_INFO_URL = 'https://open.feishu.cn/open-apis/authen/v1/user_info'
 
 
 @pytest.fixture
@@ -26,9 +26,9 @@ class TestFeiShuOAuth20:
     def test_client_initialization(self, feishu_client):
         assert feishu_client.client_id == TEST_CLIENT_ID
         assert feishu_client.client_secret == TEST_CLIENT_SECRET
-        assert feishu_client.authorize_endpoint == 'https://passport.feishu.cn/suite/passport/oauth/authorize'
-        assert feishu_client.access_token_endpoint == 'https://passport.feishu.cn/suite/passport/oauth/token'
-        assert feishu_client.refresh_token_endpoint == 'https://passport.feishu.cn/suite/passport/oauth/authorize'
+        assert feishu_client.authorize_endpoint == 'https://accounts.feishu.cn/open-apis/authen/v1/authorize'
+        assert feishu_client.access_token_endpoint == 'https://accounts.feishu.cn/oauth/v3/token'
+        assert feishu_client.refresh_token_endpoint == 'https://accounts.feishu.cn/oauth/v3/token'
         assert feishu_client.default_scopes == [
             'contact:user.employee_id:readonly',
             'contact:user.base:readonly',
@@ -44,15 +44,15 @@ class TestFeiShuOAuth20:
         assert all(isinstance(scope, str) for scope in feishu_client.default_scopes)
 
     def test_client_endpoint_urls(self, feishu_client):
-        assert feishu_client.authorize_endpoint.endswith('/suite/passport/oauth/authorize')
-        assert feishu_client.access_token_endpoint.endswith('/suite/passport/oauth/token')
-        assert feishu_client.refresh_token_endpoint.endswith('/suite/passport/oauth/authorize')
+        assert feishu_client.authorize_endpoint.endswith('/open-apis/authen/v1/authorize')
+        assert feishu_client.access_token_endpoint.endswith('/oauth/v3/token')
+        assert feishu_client.refresh_token_endpoint.endswith('/oauth/v3/token')
         for endpoint in [
             feishu_client.authorize_endpoint,
             feishu_client.access_token_endpoint,
             feishu_client.refresh_token_endpoint,
         ]:
-            assert 'passport.feishu.cn' in endpoint
+            assert 'accounts.feishu.cn' in endpoint
 
     def test_client_multiple_instances(self):
         client1 = FeiShuOAuth20('client1', 'secret1')
@@ -65,7 +65,7 @@ class TestFeiShuOAuth20:
     @respx.mock
     async def test_get_userinfo_success(self, feishu_client):
         mock_user_data = create_mock_user_data('feishu')
-        mock_user_info_response(respx, FEISHU_USER_INFO_URL, mock_user_data)
+        mock_user_info_response(respx, FEISHU_USER_INFO_URL, {'code': 0, 'data': mock_user_data})
         result = await feishu_client.get_userinfo(TEST_ACCESS_TOKEN)
         assert result == mock_user_data
 
@@ -129,3 +129,16 @@ class TestFeiShuOAuth20:
         respx.get(FEISHU_USER_INFO_URL).mock(return_value=httpx.Response(200, text='invalid json'))
         with pytest.raises(GetUserInfoError):
             await feishu_client.get_userinfo(TEST_ACCESS_TOKEN)
+
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_refresh_and_userinfo_error(self, feishu_client):
+        route = respx.post('https://accounts.feishu.cn/oauth/v3/token').respond(
+            json={'code': 0, 'access_token': 'new', 'refresh_token': 'next'}
+        )
+        result = await feishu_client.refresh_token('previous')
+        assert result['refresh_token'] == 'next'
+        assert b'grant_type=refresh_token' in route.calls.last.request.content
+        mock_user_info_response(respx, FEISHU_USER_INFO_URL, {'code': 99991663, 'msg': 'invalid token'})
+        with pytest.raises(GetUserInfoError):
+            await feishu_client.get_userinfo('invalid')

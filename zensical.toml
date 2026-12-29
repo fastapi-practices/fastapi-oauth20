@@ -1,10 +1,10 @@
 [project]
 site_name = "FastAPI OAuth 2.0"
 site_description = "在 FastAPI 中异步授权 OAuth 2.0 客户端"
-site_url = "https://wu-clan.github.io/fastapi-oauth20"
+site_url = "https://fastapi-practices.github.io/fastapi-oauth20/"
 site_author = "Wu Clan"
 repo_name = "fastapi-oauth20"
-repo_url = "https://github.com/wu-clan/fastapi-oauth20"
+repo_url = "https://github.com/fastapi-practices/fastapi-oauth20"
 copyright = """
 &copy; 2026 FastAPI Practices
 """
@@ -22,7 +22,8 @@ nav = [
     { "LinuxDo" = "clients/linuxdo.md" },
     { "Gitee" = "clients/gitee.md" },
     { "开源中国" = "clients/oschina.md" },
-    { "微信小程序" = "clients/wechat_mp.md" },
+    { "微信公众号" = "clients/wechat_mp.md" },
+    { "微信小程序" = "clients/wechat_mini_program.md" },
     { "微信开放平台" = "clients/wechat_open.md" },
     { "企业微信二维码登录" = "clients/wechat_work.md" },
     { "飞书" = "clients/feishu.md" },

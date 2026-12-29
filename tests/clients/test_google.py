@@ -14,7 +14,7 @@ from tests.conftest import (
     mock_user_info_response,
 )
 
-GOOGLE_USER_INFO_URL = 'https://www.googleapis.com/oauth2/v1/userinfo'
+GOOGLE_USER_INFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo'
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ class TestGoogleOAuth20:
         assert google_client.authorize_endpoint == 'https://accounts.google.com/o/oauth2/v2/auth'
         assert google_client.access_token_endpoint == 'https://oauth2.googleapis.com/token'
         assert google_client.refresh_token_endpoint == 'https://oauth2.googleapis.com/token'
-        assert google_client.revoke_token_endpoint == 'https://accounts.google.com/o/oauth2/revoke'
+        assert google_client.revoke_token_endpoint == 'https://oauth2.googleapis.com/revoke'
         assert google_client.default_scopes == ['email', 'openid', 'profile']
 
     def test_client_inheritance(self, google_client):
@@ -44,9 +44,9 @@ class TestGoogleOAuth20:
         assert google_client.authorize_endpoint.endswith('/o/oauth2/v2/auth')
         assert google_client.access_token_endpoint.endswith('/token')
         assert google_client.refresh_token_endpoint.endswith('/token')
-        assert google_client.revoke_token_endpoint.endswith('/o/oauth2/revoke')
+        assert google_client.revoke_token_endpoint.endswith('/revoke')
         assert 'accounts.google.com' in google_client.authorize_endpoint
-        assert 'accounts.google.com' in google_client.revoke_token_endpoint
+        assert 'oauth2.googleapis.com' in google_client.revoke_token_endpoint
         assert 'oauth2.googleapis.com' in google_client.access_token_endpoint
         assert 'oauth2.googleapis.com' in google_client.refresh_token_endpoint
 
@@ -60,10 +60,11 @@ class TestGoogleOAuth20:
     @pytest.mark.asyncio
     @respx.mock
     async def test_get_userinfo_success(self, google_client):
-        mock_user_data = create_mock_user_data('google')
+        mock_user_data = create_mock_user_data('google', sub='123456789', email_verified=True)
+        del mock_user_data['id']
         mock_user_info_response(respx, GOOGLE_USER_INFO_URL, mock_user_data)
         result = await google_client.get_userinfo(TEST_ACCESS_TOKEN)
-        assert result == mock_user_data
+        assert result == {**mock_user_data, 'id': mock_user_data['sub'], 'verified_email': True}
 
     @pytest.mark.asyncio
     @respx.mock

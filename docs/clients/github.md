@@ -37,3 +37,9 @@
 - `Client ID`
 - `Client Secret`
 - `Authorization callback URL`
+
+## 客户端
+
+`GitHubOAuth20` 支持 [OAuth App 网页授权](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)。只需读取资料和邮箱时，建议使用 `scope=["read:user", "user:email"]`。见[完整示例](../usage.md)。
+
+用户公开资料没有邮箱时，客户端会查询[邮箱列表](https://docs.github.com/en/rest/users/emails)，优先返回已验证的主邮箱。没有可用地址时 `email` 为 `None`。使用稳定的 `id` 绑定账号。

@@ -29,3 +29,7 @@
 - `Client ID`
 - `Client Secret`
 - `回调地址`
+
+## 客户端
+
+`LinuxDoOAuth20` 按 [Connect 的公开配置](https://connect.linux.do/.well-known/openid-configuration)使用 HTTP Basic 认证交换和刷新令牌，支持 `revoke_token()`。如需 OpenID Connect 权限，可显式传入 `scope=["openid", "profile", "email"]`。使用 PKCE 时选择 `S256`，将校验值保存在服务端。

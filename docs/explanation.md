@@ -24,9 +24,10 @@ OAuth2 的流程可以理解为：用户去第三方平台确认授权，第三�
 
 !!! tip
 
-    建议用 `source + sid` 作为第三方用户的唯一标识。单个平台内的用户 ID 通常唯一，但不同平台之间可能重复。
+    `source` 和 `sid` 是业务系统自行保存的字段。建议结合平台、应用或企业 ID 和[平台用户标识](status.md)绑定账号。
 
 ## 参考资料
 
-- [The OAuth 2.0 Authorization Framework](https://tools.ietf.org/html/rfc6749)
+- [The OAuth 2.0 Authorization Framework](https://www.rfc-editor.org/rfc/rfc6749)
+- [OAuth 2.0 安全最佳实践](https://www.rfc-editor.org/rfc/rfc9700)
 - [OAuth 2.0](https://oauth.net/2/)

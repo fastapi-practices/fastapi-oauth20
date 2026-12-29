@@ -1,8 +1,4 @@
-import json
-
-from typing import Any, cast
-
-import httpx
+from typing import Any
 
 from fastapi_oauth20.errors import GetUserInfoError
 from fastapi_oauth20.oauth20 import OAuth20Base
@@ -35,22 +31,28 @@ class GitHubOAuth20(OAuth20Base):
         :param access_token: Valid GitHub access token with appropriate scopes.
         :return:
         """
-        headers = {'Authorization': f'Bearer {access_token}'}
-        async with httpx.AsyncClient(headers=headers) as client:
-            response = await client.get(self.userinfo_endpoint)
-            self.raise_httpx_oauth20_errors(response)
-            result = self.get_json_result(response, err_class=GetUserInfoError)
-
-            email = result.get('email')
-            if email is None:
-                response = await client.get(f'{self.userinfo_endpoint}/emails')
-                self.raise_httpx_oauth20_errors(response)
-                try:
-                    emails = cast(list[dict[str, Any]], response.json())
-                except json.JSONDecodeError as e:
-                    raise GetUserInfoError('Result serialization failed.', response) from e
-
-                email = next((email['email'] for email in emails if email.get('primary')), emails[0]['email'])
-                result['email'] = email
-
+        headers = {
+            'Authorization': f'Bearer {access_token}',
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2026-03-10',
+        }
+        result = await self._request_json('GET', self.userinfo_endpoint, GetUserInfoError, headers=headers)
+        if result.get('email') is not None:
             return result
+
+        response = await self._request('GET', f'{self.userinfo_endpoint}/emails', headers=headers)
+        try:
+            emails = response.json()
+        except ValueError as exc:
+            raise GetUserInfoError('Result serialization failed.', response) from exc
+        if not isinstance(emails, list):
+            raise GetUserInfoError('Expected a list of GitHub emails', response)
+
+        addresses = [
+            item
+            for item in emails
+            if isinstance(item, dict) and item.get('email') and item.get('verified') is not False
+        ]
+        primary = next((item['email'] for item in addresses if item.get('primary')), None)
+        result['email'] = primary or (addresses[0]['email'] if addresses else None)
+        return result

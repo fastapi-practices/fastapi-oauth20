@@ -1,6 +1,4 @@
-import json
-
-from typing import Any, Literal, cast
+from typing import Any, Literal
 from urllib.parse import urlencode
 
 import httpx
@@ -16,6 +14,10 @@ from fastapi_oauth20.errors import (
 
 
 class OAuth20Base:
+    scope_separator = ' '
+    authorization_code_parameter = 'code'
+    authorization_fragment = ''
+
     def __init__(
         self,
         client_id: str,
@@ -80,18 +82,14 @@ class OAuth20Base:
         :param kwargs: Additional query parameters to include in the authorization URL.
         :return:
         """
-        params = {
-            'client_id': self.client_id,
-            'redirect_uri': redirect_uri,
-            'response_type': 'code',
-        }
+        params = self._authorization_params(redirect_uri)
 
         if state is not None:
             params['state'] = state
 
-        _scope = scope or self.default_scopes
-        if _scope is not None:
-            params['scope'] = ' '.join(_scope)
+        scopes = self.default_scopes if scope is None else scope
+        if scopes:
+            params['scope'] = self.scope_separator.join(scopes)
 
         if code_challenge is not None:
             params['code_challenge'] = code_challenge
@@ -102,7 +100,10 @@ class OAuth20Base:
         if kwargs:
             params.update(kwargs)
 
-        return f'{self.authorize_endpoint}?{urlencode(params)}'
+        return f'{self.authorize_endpoint}?{urlencode(params)}{self.authorization_fragment}'
+
+    def _authorization_params(self, redirect_uri: str) -> dict[str, str]:
+        return {'client_id': self.client_id, 'redirect_uri': redirect_uri, 'response_type': 'code'}
 
     async def get_access_token(self, code: str, redirect_uri: str, code_verifier: str | None = None) -> dict[str, Any]:
         """
@@ -119,24 +120,10 @@ class OAuth20Base:
             'grant_type': 'authorization_code',
         }
 
-        auth = None
-        if not self.token_endpoint_basic_auth:
-            data.update({'client_id': self.client_id, 'client_secret': self.client_secret})
-        else:
-            auth = httpx.BasicAuth(self.client_id, self.client_secret)
-
         if code_verifier:
-            data.update({'code_verifier': code_verifier})
+            data['code_verifier'] = code_verifier
 
-        async with httpx.AsyncClient(auth=auth) as client:
-            response = await client.post(
-                self.access_token_endpoint,
-                data=data,
-                headers=self.request_headers,
-            )
-            self.raise_httpx_oauth20_errors(response)
-            result = self.get_json_result(response, err_class=AccessTokenError)
-            return result
+        return await self._request_token(self.access_token_endpoint, data, AccessTokenError)
 
     async def refresh_token(self, refresh_token: str) -> dict[str, Any]:
         """
@@ -153,21 +140,20 @@ class OAuth20Base:
             'grant_type': 'refresh_token',
         }
 
-        auth = None
-        if not self.token_endpoint_basic_auth:
-            data.update({'client_id': self.client_id, 'client_secret': self.client_secret})
-        else:
-            auth = httpx.BasicAuth(self.client_id, self.client_secret)
+        return await self._request_token(self.refresh_token_endpoint, data, RefreshTokenError)
 
-        async with httpx.AsyncClient(auth=auth) as client:
-            response = await client.post(
-                self.refresh_token_endpoint,
-                data=data,
-                headers=self.request_headers,
-            )
-            self.raise_httpx_oauth20_errors(response)
-            result = self.get_json_result(response, err_class=RefreshTokenError)
-            return result
+    async def _request_token(
+        self, endpoint: str, data: dict[str, str], err_class: type[OAuth20RequestError]
+    ) -> dict[str, Any]:
+        auth = None
+        if self.token_endpoint_basic_auth:
+            auth = httpx.BasicAuth(self.client_id, self.client_secret)
+        else:
+            data.update(client_id=self.client_id, client_secret=self.client_secret)
+
+        return await self._request_json(
+            'POST', endpoint, err_class, required='access_token', data=data, auth=auth, headers=self.request_headers
+        )
 
     async def revoke_token(self, token: str, token_type_hint: str | None = None) -> None:
         """
@@ -191,13 +177,33 @@ class OAuth20Base:
         else:
             auth = httpx.BasicAuth(self.client_id, self.client_secret)
 
-        async with httpx.AsyncClient(auth=auth) as client:
-            response = await client.post(
-                self.revoke_token_endpoint,
-                data=data,
-                headers=self.request_headers,
-            )
-            self.raise_httpx_oauth20_errors(response)
+        await self._request('POST', self.revoke_token_endpoint, auth=auth, data=data, headers=self.request_headers)
+
+    @classmethod
+    async def _request(cls, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.request(method, url, **kwargs)
+        except httpx.HTTPError as exc:
+            raise HTTPXOAuth20Error('OAuth request failed') from exc
+        cls.raise_httpx_oauth20_errors(response)
+        return response
+
+    @classmethod
+    async def _request_json(
+        cls,
+        method: str,
+        url: str,
+        err_class: type[OAuth20RequestError],
+        *,
+        required: str | None = None,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        response = await cls._request(method, url, **kwargs)
+        data = cls.get_json_result(response, err_class=err_class)
+        if required is not None and (not isinstance(data.get(required), str) or not data[required]):
+            raise err_class(f'Missing or invalid {required} in provider response', response)
+        return data
 
     @staticmethod
     def raise_httpx_oauth20_errors(response: httpx.Response) -> None:
@@ -210,9 +216,10 @@ class OAuth20Base:
         try:
             response.raise_for_status()
         except httpx.HTTPStatusError as e:
-            raise HTTPXOAuth20Error(str(e), e.response) from e
+            # Several providers transmit credentials in the query string.
+            raise HTTPXOAuth20Error(f'OAuth request returned HTTP {response.status_code}', e.response) from e
         except httpx.HTTPError as e:
-            raise HTTPXOAuth20Error(str(e)) from e
+            raise HTTPXOAuth20Error('OAuth request failed') from e
 
     @staticmethod
     def get_json_result(response: httpx.Response, *, err_class: type[OAuth20RequestError]) -> dict[str, Any]:
@@ -224,9 +231,15 @@ class OAuth20Base:
         :return:
         """
         try:
-            return cast(dict[str, Any], response.json())
-        except json.JSONDecodeError as e:
+            data = response.json()
+        except ValueError as e:
             raise err_class('Result serialization failed.', response) from e
+
+        if not isinstance(data, dict):
+            raise err_class('Expected a JSON object from the provider', response)
+        if data.get('error'):
+            raise err_class('OAuth provider rejected the request', response)
+        return data
 
     async def get_userinfo(self, access_token: str) -> dict[str, Any]:
         """
@@ -236,8 +249,4 @@ class OAuth20Base:
         :return:
         """
         headers = {'Authorization': f'Bearer {access_token}'}
-        async with httpx.AsyncClient() as client:
-            response = await client.get(self.userinfo_endpoint, headers=headers)
-            self.raise_httpx_oauth20_errors(response)
-            result = self.get_json_result(response, err_class=GetUserInfoError)
-            return result
+        return await self._request_json('GET', self.userinfo_endpoint, GetUserInfoError, headers=headers)
